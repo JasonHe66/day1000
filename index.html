@@ -1069,6 +1069,209 @@ body.anim-reveal .reveal:not(.in) { opacity: 0; transform: translateY(22px); }
 .cert-avatars { display: flex; justify-content: center; align-items: center; gap: 12px; margin-bottom: 10px; }
 .cert-avatars img { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; border: 2px solid var(--gold-bright); }
 
+/* ==================== LUXURY FULL-SCORE 3-CHOOSE-1 GRAND PRIZE ==================== */
+.quiz-prize-teaser {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 10px 14px; margin-bottom: 14px; border-radius: 16px;
+  background: linear-gradient(135deg, rgba(44, 14, 28, 0.85) 0%, rgba(28, 16, 40, 0.88) 100%);
+  border: 1px solid rgba(252, 226, 176, 0.45);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.35), inset 0 0 20px rgba(252,226,176,0.06);
+  font-size: 12px; color: #FFE8BF; line-height: 1.45; text-align: left;
+}
+.quiz-prize-teaser .qpt-ico {
+  font-size: 20px; flex-shrink: 0;
+  animation: heartBeatSoft 1.8s ease-in-out infinite;
+}
+.cert-actions { margin-top: 14px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.btn-luxury-gift {
+  position: relative; overflow: hidden;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 12px 24px; border-radius: 999px; border: 1.5px solid #FFF2CE;
+  background: linear-gradient(135deg, #F6D88C 0%, #D9A243 48%, #F8DFA0 100%);
+  color: #2B0812; font-size: 14px; font-weight: 800; letter-spacing: 0.6px;
+  box-shadow: 0 10px 28px rgba(236, 184, 88, 0.45), 0 0 24px rgba(252, 226, 176, 0.35);
+  cursor: pointer; transition: transform 0.16s ease;
+}
+.btn-luxury-gift::after {
+  content: ""; position: absolute; top: -40%; left: -60%; width: 45%; height: 180%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.68), transparent);
+  transform: skewX(-24deg); animation: goldSweep 2.6s ease-in-out infinite;
+}
+.btn-luxury-gift:active { transform: scale(0.95); }
+@keyframes goldSweep { 0% { left: -65%; } 55%, 100% { left: 135%; } }
+.btn-quiz-retry {
+  padding: 9px 20px; border-radius: 999px;
+  border: 1px solid rgba(252, 226, 176, 0.52); background: rgba(255, 244, 224, 0.10);
+  color: #FFECC8; font-size: 12.5px; font-weight: 600; cursor: pointer;
+}
+
+#prizeModal {
+  position: fixed; inset: 0; z-index: 960;
+  background:
+    radial-gradient(circle at 50% 22%, rgba(232, 184, 114, 0.22) 0%, transparent 45%),
+    radial-gradient(circle at 20% 78%, rgba(214, 84, 128, 0.20) 0%, transparent 48%),
+    radial-gradient(circle at 82% 72%, rgba(138, 168, 232, 0.16) 0%, transparent 48%),
+    rgba(10, 4, 12, 0.94);
+  backdrop-filter: blur(14px);
+  display: none; flex-direction: column; align-items: center; justify-content: center;
+  padding: calc(16px + var(--safe-t)) 14px calc(18px + var(--safe-b));
+  overflow-y: auto;
+}
+#prizeModal.open { display: flex; animation: fadeUp 0.45s cubic-bezier(.22,1,.36,1); }
+.pm-shell {
+  position: relative; width: 100%; max-width: 374px; margin: auto;
+  border-radius: 26px; padding: 20px 16px 18px;
+  background: linear-gradient(165deg, rgba(36, 12, 24, 0.96) 0%, rgba(16, 10, 24, 0.98) 55%, rgba(28, 12, 26, 0.97) 100%);
+  border: 1.5px solid rgba(246, 212, 138, 0.68);
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.78), 0 0 42px rgba(246, 212, 138, 0.22), inset 0 1px 0 rgba(255, 248, 224, 0.22);
+  color: #FFF5E2; text-align: center; overflow: hidden;
+}
+.pm-shell::before {
+  content: ""; position: absolute; inset: 6px; border-radius: 20px; pointer-events: none;
+  border: 1px solid rgba(246, 212, 138, 0.20);
+}
+.pm-close {
+  position: absolute; top: 10px; right: 10px; z-index: 6;
+  width: 28px; height: 28px; border-radius: 50%;
+  border: 1px solid rgba(252, 226, 176, 0.35); background: rgba(255, 246, 228, 0.08);
+  color: #FCE2B0; font-size: 13px; cursor: pointer;
+}
+.pm-kicker {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 4px 11px; border-radius: 999px; margin: 10px 0 8px;
+  background: linear-gradient(135deg, rgba(246, 212, 138, 0.22), rgba(214, 68, 102, 0.24));
+  border: 1px solid rgba(246, 212, 138, 0.62);
+  font-size: 9.5px; letter-spacing: 1.4px; color: #FCE2B0; font-weight: 700;
+}
+.pm-title {
+  font-family: var(--serif); font-size: 21px; font-weight: 700; margin: 0 0 5px;
+  background: linear-gradient(180deg, #FFFDF4 0%, #F7D488 65%, #E0A84E 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.pm-rule-pill {
+  display: inline-block; margin: 4px 0 14px; padding: 5px 14px; border-radius: 999px;
+  background: rgba(217, 56, 86, 0.24); border: 1px solid rgba(255, 132, 166, 0.56);
+  color: #FFE4EE; font-size: 12px; font-weight: 700; letter-spacing: 0.5px;
+}
+
+/* Stage A: 3D Velvet-Gold Gift Box Unbox Stage */
+.pm-box-stage { padding: 14px 6px 10px; }
+.lux-box-wrap {
+  position: relative; width: 154px; height: 154px; margin: 6px auto 14px;
+  display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.lux-box-rays {
+  position: absolute; inset: -24px; border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0deg, rgba(252,226,176,0.22) 22deg, transparent 45deg, transparent 90deg, rgba(255,134,174,0.20) 112deg, transparent 135deg, transparent 180deg, rgba(252,226,176,0.22) 202deg, transparent 225deg, transparent 270deg, rgba(168,186,255,0.18) 292deg, transparent 315deg);
+  animation: spin 14s linear infinite; pointer-events: none;
+}
+.lux-box-svg {
+  position: relative; z-index: 2; width: 138px; height: 138px;
+  filter: drop-shadow(0 14px 28px rgba(0,0,0,0.62)) drop-shadow(0 0 22px rgba(246,212,138,0.34));
+  animation: boxFloat 2.4s ease-in-out infinite;
+}
+@keyframes boxFloat { 0%,100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-7px) scale(1.03); } }
+.lux-box-wrap.opening .lux-box-svg { animation: boxBurst 0.72s cubic-bezier(.22,1.25,.36,1) forwards; }
+@keyframes boxBurst {
+  0% { transform: scale(1) rotate(0deg); opacity: 1; }
+  35% { transform: scale(1.16) rotate(-5deg); opacity: 1; }
+  65% { transform: scale(1.26) rotate(4deg); opacity: 0.9; }
+  100% { transform: scale(1.6) translateY(-16px); opacity: 0; }
+}
+
+/* Stage B: 3-Choose-1 Luxury Cards */
+.pm-choose-stage { display: none; }
+.pm-choose-stage.show { display: block; animation: fadeUp 0.55s cubic-bezier(.22,1,.36,1); }
+.prize-cards { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; text-align: left; }
+.prize-card {
+  position: relative; overflow: hidden;
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 13px; border-radius: 18px;
+  background: linear-gradient(135deg, rgba(255, 246, 228, 0.07) 0%, rgba(28, 12, 26, 0.72) 100%);
+  border: 1.5px solid rgba(246, 212, 138, 0.34);
+  cursor: pointer; transition: all 0.24s cubic-bezier(.22,1,.36,1);
+}
+.prize-card::after {
+  content: ""; position: absolute; top: -50%; left: -70%; width: 42%; height: 200%;
+  background: linear-gradient(90deg, transparent, rgba(252, 226, 176, 0.16), transparent);
+  transform: skewX(-24deg); pointer-events: none;
+}
+.prize-card:hover::after, .prize-card.selected::after { animation: goldSweep 2.4s ease-in-out infinite; }
+.prize-card.selected {
+  border-color: #FCE2B0;
+  background: linear-gradient(135deg, rgba(246, 212, 138, 0.20) 0%, rgba(168, 34, 68, 0.34) 100%);
+  box-shadow: 0 10px 28px rgba(232, 176, 86, 0.34), inset 0 0 0 1px rgba(255, 248, 224, 0.25);
+  transform: scale(1.02);
+}
+.pc-icon {
+  width: 54px; height: 54px; border-radius: 15px; flex-shrink: 0;
+  background: radial-gradient(circle at 32% 28%, rgba(252, 226, 176, 0.24), rgba(20, 8, 18, 0.85));
+  border: 1px solid rgba(246, 212, 138, 0.45);
+  display: flex; align-items: center; justify-content: center;
+}
+.pc-icon svg { width: 40px; height: 40px; display: block; }
+.pc-body { flex: 1; min-width: 0; }
+.pc-tag {
+  display: inline-block; font-size: 9.5px; letter-spacing: 1px; font-weight: 700;
+  color: #FCE2B0; background: rgba(246, 212, 138, 0.15); border: 1px solid rgba(246, 212, 138, 0.32);
+  padding: 1px 7px; border-radius: 999px; margin-bottom: 3px;
+}
+.pc-name { font-family: var(--serif); font-size: 16px; font-weight: 700; color: #FFF9EC; line-height: 1.25; }
+.pc-desc { font-size: 11.5px; color: rgba(248, 232, 210, 0.78); margin-top: 3px; line-height: 1.4; }
+.pc-radio {
+  width: 24px; height: 24px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+.pc-radio svg { width: 22px; height: 20px; }
+.pc-radio svg path { fill: rgba(255, 134, 174, 0.10); stroke: rgba(252, 226, 176, 0.55); stroke-width: 1.8; transition: all 0.2s; }
+.prize-card.selected .pc-radio svg path { fill: #FF5E8A; stroke: #FFF6DC; }
+
+.pm-confirm-btn { width: 100%; opacity: 0.46; pointer-events: none; }
+.pm-confirm-btn.ready { opacity: 1; pointer-events: auto; }
+.pm-note { font-size: 11px; color: rgba(252, 226, 176, 0.68); margin-top: 9px; line-height: 1.5; }
+
+/* Stage C: Official Numbered Black-Gold Redemption Voucher */
+.pm-voucher-stage { display: none; }
+.pm-voucher-stage.show { display: block; animation: fadeUp 0.55s cubic-bezier(.22,1,.36,1); }
+.vip-voucher {
+  position: relative; overflow: hidden;
+  border-radius: 20px; padding: 18px 15px 16px; margin: 6px 0 14px;
+  background:
+    radial-gradient(circle at 82% 20%, rgba(252, 226, 176, 0.18), transparent 45%),
+    linear-gradient(145deg, #2D0C1B 0%, #170916 52%, #2B1020 100%);
+  border: 1.8px solid #F6D48A;
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.6), inset 0 0 24px rgba(246, 212, 138, 0.10);
+  text-align: center;
+}
+.vv-no { font-size: 10px; letter-spacing: 2.2px; color: rgba(246, 212, 138, 0.78); margin-bottom: 6px; font-variant-numeric: tabular-nums; }
+.vv-badge {
+  display: inline-block; padding: 3px 12px; border-radius: 999px;
+  background: linear-gradient(135deg, #F6D88C, #D49A3E); color: #260710;
+  font-size: 10.5px; font-weight: 800; letter-spacing: 1px; margin-bottom: 10px;
+}
+.vv-prize-icon { width: 64px; height: 64px; margin: 0 auto 8px; display: flex; align-items: center; justify-content: center; }
+.vv-prize-icon svg { width: 58px; height: 58px; filter: drop-shadow(0 0 16px rgba(252,226,176,0.5)); }
+.vv-prize-name {
+  font-family: var(--serif); font-size: 22px; font-weight: 700;
+  background: linear-gradient(180deg, #FFFDF4 0%, #F7D488 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  margin-bottom: 6px;
+}
+.vv-prize-sub { font-size: 12px; color: #FFE8D4; line-height: 1.5; margin-bottom: 12px; }
+.vv-meta {
+  border-top: 1px dashed rgba(246, 212, 138, 0.36); padding-top: 10px;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 6px; text-align: left; font-size: 11px; color: rgba(252, 226, 176, 0.85);
+}
+.vv-stamp {
+  position: absolute; right: 14px; top: 52px;
+  width: 66px; height: 60px; transform: rotate(-14deg); pointer-events: none;
+  animation: stampDrop 0.55s cubic-bezier(.22,1.5,.36,1) forwards;
+}
+@keyframes stampDrop {
+  0% { opacity: 0; transform: scale(2.1) rotate(-28deg); }
+  100% { opacity: 0.94; transform: scale(1) rotate(-16deg); }
+}
+
 /* ==================== CHAPTER 7: CANDLE-LIT LETTER & WISHES ==================== */
 .letter-envelope {
   background: linear-gradient(155deg, rgba(84, 16, 30, 0.92) 0%, rgba(36, 7, 14, 0.95) 100%);
