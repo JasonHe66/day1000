@@ -1159,6 +1159,13 @@ body.anim-reveal .reveal:not(.in) { opacity: 0; transform: translateY(22px); }
 }
 #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
+img[data-vsrc]:not([data-vok="1"]) {
+  background: linear-gradient(110deg, rgba(64,22,42,0.55) 25%, rgba(128,64,96,0.35) 50%, rgba(64,22,42,0.55) 75%);
+  background-size: 220% 100%;
+  animation: vShimmer 1.4s ease-in-out infinite;
+}
+@keyframes vShimmer { 0% { background-position: 120% 0; } 100% { background-position: -120% 0; } }
+
 </style>
 </head>
 <body class="locked">
@@ -1265,9 +1272,9 @@ body.anim-reveal .reveal:not(.in) { opacity: 0; transform: translateY(22px); }
 
 <script>
 (function() {
-  const SALT_B64 = "mwGDjQVFyrGNFdyZ8MLnvw==";
+  const SALT_B64 = "Kuq88Db1ChoQUzYPPX8JCw==";
   const ITER = 150000;
-  const BGM_CIPHER_PATH = "vault/8347a81ff8b0f0.enc";
+  const BGM_CIPHER_PATH = "vault/3b9cffba1a3cee.enc";
   const BLANK_GIF = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 
   const $ = (sel) => document.querySelector(sel);
@@ -1280,7 +1287,6 @@ body.anim-reveal .reveal:not(.in) { opacity: 0; transform: translateY(22px); }
     return out;
   }
 
-  // ==================== COSMIC STARFIELD + TAP HEART FIREWORKS + GIANT RISING FIREWORKS ====================
   // ==================== TWINKLING COSMIC STARFIELD ====================
   (function initStars() {
     const c = $('#starCanvas'); if (!c) return;
@@ -1652,43 +1658,86 @@ body.anim-reveal .reveal:not(.in) { opacity: 0; transform: translateY(22px); }
     startLockDust();
   })();
 
-  // ==================== PRE-FETCH ENCRYPTED CIPHERTEXT (ZERO PLAINTEXT LEAK) ====================
-  let appCipherPromise = fetch('vault/app.enc').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); });
-  let bgmCipherPromise = fetch(BGM_CIPHER_PATH).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null);
+  // ==================== PRIORITY PRE-FETCH WITH 3x AUTO-RETRY ====================
+  async function fetchBufRetry(url, tries = 4) {
+    let lastErr;
+    for (let i = 0; i < tries; i++) {
+      try {
+        const r = await fetch(url);
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return await r.arrayBuffer();
+      } catch (e) {
+        lastErr = e;
+        await new Promise(res => setTimeout(res, 500 * (i + 1)));
+      }
+    }
+    throw lastErr;
+  }
+
+  // Priority 1: app.enc (226KB) + ALL 82 thumbs (2.67MB) + ALL 28 optimized stickers (3.05MB)
+  // Start downloading ciphertext immediately on lock screen so ALL photos & stickers show INSTANTLY!
+  const appCipherPromise = fetchBufRetry('vault/app.enc', 4);
+  const packCipherPromises = {
+    thumbs: fetchBufRetry('vault/thumbs.enc', 4),
+    stickers: fetchBufRetry('vault/stickers.enc', 4),
+    voices: null
+  };
+  let bgmCipherPromise = null;
+  // Once thumbs + stickers finish (or after 3.5s), start prefetching voices + BGM without starving photos!
+  Promise.allSettled([packCipherPromises.thumbs, packCipherPromises.stickers]).then(() => {
+    if (!packCipherPromises.voices) packCipherPromises.voices = fetchBufRetry('vault/voices.enc', 4);
+    if (!bgmCipherPromise) bgmCipherPromise = fetchBufRetry(BGM_CIPHER_PATH, 4);
+  });
 
   async function deriveAesKey(pass) {
     const enc = new TextEncoder();
     const baseKey = await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveKey']);
     return crypto.subtle.deriveKey(
       { name: 'PBKDF2', salt: b64ToBytes(SALT_B64), iterations: ITER, hash: 'SHA-256' },
-      baseKey,
-      { name: 'AES-GCM', length: 256 },
-      false,
-      ['decrypt']
+      baseKey, { name: 'AES-GCM', length: 256 }, false, ['decrypt']
     );
   }
 
   async function decryptAesGcm(key, cipherBuf) {
     const bytes = new Uint8Array(cipherBuf);
-    const iv = bytes.slice(0, 12);
-    const body = bytes.slice(12);
-    return crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, body);
+    return crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12) }, key, bytes.slice(12));
   }
 
-  // ==================== TRANSPARENT ON-DEMAND VAULT ASSET DECRYPTOR ====================
+  // ==================== BUNDLED + SELF-HEALING VAULT CLIENT ====================
   function createVaultClient(aesKey, manifest) {
     const urlCache = new Map();
     const inflight = new Map();
-    const queue = [];
-    let activeCount = 0;
-    const MAX_CONC = 6;
+    const packPromises = {};
 
-    function pump() {
-      while (activeCount < MAX_CONC && queue.length > 0) {
-        const job = queue.shift();
-        activeCount++;
-        job().finally(() => { activeCount--; pump(); });
+    function unpackBinaryPack(packKey, plainBuf) {
+      const view = new DataView(plainBuf);
+      const hdrLen = view.getUint32(0, false);
+      const hdrText = new TextDecoder().decode(new Uint8Array(plainBuf, 4, hdrLen));
+      const idx = JSON.parse(hdrText);
+      const dataBase = 4 + hdrLen;
+      for (const rel in idx) {
+        const [off, len, mime] = idx[rel];
+        if (!urlCache.has(rel)) {
+          const slice = new Uint8Array(plainBuf, dataBase + off, len);
+          urlCache.set(rel, URL.createObjectURL(new Blob([slice], { type: mime })));
+        }
       }
+      refreshAllPending();
+    }
+
+    function ensurePack(packKey) {
+      if (packPromises[packKey]) return packPromises[packKey];
+      const url = 'vault/' + packKey + '.enc';
+      const rawP = packCipherPromises[packKey] || (packCipherPromises[packKey] = fetchBufRetry(url, 4));
+      packPromises[packKey] = rawP
+        .then(buf => decryptAesGcm(aesKey, buf))
+        .then(plain => unpackBinaryPack(packKey, plain))
+        .catch(err => {
+          delete packPromises[packKey];
+          packCipherPromises[packKey] = null;
+          throw err;
+        });
+      return packPromises[packKey];
     }
 
     function getUrl(assetPath) {
@@ -1698,30 +1747,28 @@ body.anim-reveal .reveal:not(.in) { opacity: 0; transform: translateY(22px); }
       const meta = manifest[assetPath];
       if (!meta) return Promise.resolve(assetPath);
 
-      const p = new Promise((resolve, reject) => {
-        queue.push(async () => {
-          try {
-            let cipherBuf;
-            if (meta.f === BGM_CIPHER_PATH && bgmCipherPromise) {
-              cipherBuf = await bgmCipherPromise;
-              bgmCipherPromise = null;
-            }
-            if (!cipherBuf) {
-              const resp = await fetch(meta.f);
-              if (!resp.ok) throw new Error('Asset fetch failed: ' + resp.status);
-              cipherBuf = await resp.arrayBuffer();
-            }
-            const plain = await decryptAesGcm(aesKey, cipherBuf);
-            const blobUrl = URL.createObjectURL(new Blob([plain], { type: meta.m }));
-            urlCache.set(assetPath, blobUrl);
-            resolve(blobUrl);
-          } catch (e) {
-            inflight.delete(assetPath);
-            reject(e);
+      if (meta.p) {
+        const p = ensurePack(meta.p).then(() => urlCache.get(assetPath) || '');
+        return p;
+      }
+
+      const p = (async () => {
+        try {
+          let cipherBuf;
+          if (meta.f === BGM_CIPHER_PATH) {
+            if (!bgmCipherPromise) bgmCipherPromise = fetchBufRetry(BGM_CIPHER_PATH, 4);
+            cipherBuf = await bgmCipherPromise;
+          } else {
+            cipherBuf = await fetchBufRetry(meta.f, 4);
           }
-        });
-        pump();
-      });
+          const plain = await decryptAesGcm(aesKey, cipherBuf);
+          const blobUrl = URL.createObjectURL(new Blob([plain], { type: meta.m }));
+          urlCache.set(assetPath, blobUrl);
+          return blobUrl;
+        } finally {
+          inflight.delete(assetPath);
+        }
+      })();
       inflight.set(assetPath, p);
       return p;
     }
@@ -1729,23 +1776,40 @@ body.anim-reveal .reveal:not(.in) { opacity: 0; transform: translateY(22px); }
     function loadImg(img) {
       if (!img || !img.dataset || !img.dataset.vsrc) return;
       const p = img.dataset.vsrc;
-      if (img.dataset.vloaded === p) return;
-      img.dataset.vloaded = p;
+      if (urlCache.has(p)) {
+        const u = urlCache.get(p);
+        if (img.src !== u) img.src = u;
+        img.dataset.vok = '1';
+        return;
+      }
+      if (img.dataset.vbusy === p) return;
+      img.dataset.vbusy = p;
       getUrl(p).then(url => {
-        if (img.dataset.vsrc === p && url) img.src = url;
-      }).catch(() => {});
+        delete img.dataset.vbusy;
+        if (img.dataset.vsrc === p && url) {
+          img.src = url;
+          img.dataset.vok = '1';
+        }
+      }).catch(() => {
+        delete img.dataset.vbusy;
+      });
     }
 
     function setImg(img, fullPath, thumbPath) {
       if (!img) return;
       img.dataset.vsrc = fullPath;
+      delete img.dataset.vok;
       if (thumbPath && urlCache.has(thumbPath)) {
         img.src = urlCache.get(thumbPath);
+        img.dataset.vok = '1';
       } else {
         img.src = BLANK_GIF;
       }
       getUrl(fullPath).then(url => {
-        if (img.dataset.vsrc === fullPath && url) img.src = url;
+        if (img.dataset.vsrc === fullPath && url) {
+          img.src = url;
+          img.dataset.vok = '1';
+        }
       }).catch(() => {});
     }
 
@@ -1755,18 +1819,27 @@ body.anim-reveal .reveal:not(.in) { opacity: 0; transform: translateY(22px); }
       if (root.querySelectorAll) root.querySelectorAll('img[data-vsrc]').forEach(loadImg);
     }
 
+    function refreshAllPending() {
+      document.querySelectorAll('img[data-vsrc]:not([data-vok="1"])').forEach(loadImg);
+    }
+
     const mo = new MutationObserver((muts) => {
       for (const m of muts) {
-        if (m.type === 'attributes' && m.target && m.target.tagName === 'IMG') {
-          loadImg(m.target);
-        } else if (m.type === 'childList') {
-          m.addedNodes.forEach(scanTree);
-        }
+        if (m.type === 'attributes' && m.target && m.target.tagName === 'IMG') loadImg(m.target);
+        else if (m.type === 'childList') m.addedNodes.forEach(scanTree);
       }
     });
     mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-vsrc'] });
 
-    return { getUrl, loadImg, setImg, scanTree };
+    // Kick off all 3 packs immediately on unlock!
+    ensurePack('thumbs').catch(() => {});
+    ensurePack('stickers').catch(() => {});
+    setTimeout(() => ensurePack('voices').catch(() => {}), 800);
+
+    // Periodic safety sweep in case any transient glitch delayed an image
+    setInterval(refreshAllPending, 2500);
+
+    return { getUrl, loadImg, setImg, scanTree, refreshAllPending };
   }
 
   // ==================== CRYPTOGRAPHIC PIN UNLOCK ====================
@@ -1805,29 +1878,17 @@ body.anim-reveal .reveal:not(.in) { opacity: 0; transform: translateY(22px); }
         return;
       }
 
-      const jsonText = new TextDecoder().decode(plainBuf);
-      const bundle = JSON.parse(jsonText);
+      const bundle = JSON.parse(new TextDecoder().decode(plainBuf));
       unlockedOnce = true;
 
       window.MUSEUM_DATA = bundle.museumData;
       window.LETTER_CONFIG = bundle.letterConfig;
       window.__vault = createVaultClient(key, bundle.manifest);
 
-      // Mount decrypted museum DOM
       const mount = $('#vaultMount');
       mount.innerHTML = bundle.museumHtml;
       window.__vault.scanTree(mount);
 
-      // Pre-decrypt cover, avatars, BGM, voice #1 & all stickers right during the 3.3s fireworks!
-      window.__vault.getUrl('assets/audio/bgm_lover.mp3').catch(() => {});
-      window.__vault.getUrl('assets/img/cover.jpg').catch(() => {});
-      window.__vault.getUrl('assets/img/avatar_me.jpg').catch(() => {});
-      window.__vault.getUrl('assets/img/avatar_her.jpg').catch(() => {});
-      if (bundle.museumData.voices && bundle.museumData.voices[0]) {
-        window.__vault.getUrl(bundle.museumData.voices[0].file).catch(() => {});
-      }
-
-      // Execute decrypted museum script
       const sc = document.createElement('script');
       sc.textContent = bundle.museumJs;
       document.body.appendChild(sc);
@@ -1837,7 +1898,7 @@ body.anim-reveal .reveal:not(.in) { opacity: 0; transform: translateY(22px); }
       $('#pinDots').classList.remove('shake'); void $('#pinDots').offsetWidth; $('#pinDots').classList.add('shake');
       $('#pinMsg').style.color = '#FFB4B8';
       $('#pinMsg').textContent = (err && /HTTP|fetch|Network/i.test(String(err)))
-        ? '网络波动，请刷新重试一下哦'
+        ? '网络波动，请稍候重试一下哦'
         : '再想想，是我们正式在一起的那一天哦（6位）';
       setTimeout(() => { pin = ''; renderPin(); }, 520);
     }
@@ -1851,7 +1912,6 @@ body.anim-reveal .reveal:not(.in) { opacity: 0; transform: translateY(22px); }
     if (pin.length >= 6) return;
     pin += k; renderPin();
     if (pin.length === 6) {
-      // Synchronously prime bgmAudio inside user tap gesture for iOS/WeChat autoplay permission!
       try {
         const bgmEl = $('#bgmAudio');
         if (bgmEl && !bgmEl.src) {
