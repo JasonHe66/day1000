@@ -1312,7 +1312,23 @@ body.anim-reveal .reveal:not(.in) { opacity: 0; transform: translateY(22px); }
 .wish-t { font-size: 13.5px; font-weight: 600; color: #FFF5E6; line-height: 1.4; }
 .wish-d { font-size: 12px; color: var(--text-muted); margin-top: 3px; line-height: 1.45; }
 
-.finale { text-align: center; padding: 28px 18px 24px; }
+.finale { text-align: center; padding: 24px 4px 24px; }
+.finale-poster-card {
+  margin: 4px auto 22px; padding: 8px 8px 12px; border-radius: 22px;
+  background: linear-gradient(145deg, rgba(252,226,176,0.22) 0%, rgba(44,14,32,0.82) 48%, rgba(164,196,246,0.18) 100%);
+  border: 1.5px solid rgba(252, 226, 176, 0.56);
+  box-shadow: 0 22px 52px rgba(0, 0, 0, 0.58), 0 0 32px rgba(255, 162, 198, 0.22);
+  cursor: pointer; transition: transform 0.2s ease;
+}
+.finale-poster-card:active { transform: scale(0.985); }
+.finale-poster-card img {
+  display: block; width: 100%; height: auto; border-radius: 16px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+}
+.fpc-cap {
+  margin-top: 10px; font-family: var(--serif); font-size: 12px;
+  color: var(--gold-bright); letter-spacing: 0.8px;
+}
 .btn-gold { display: inline-flex; align-items: center; gap: 8px; padding: 13px 26px; border-radius: 999px; border: 1px solid rgba(252,226,176,0.5); background: linear-gradient(135deg, #C93646 0%, #8A1624 100%); color: #FFF6E5; font-size: 14px; font-weight: 600; box-shadow: 0 10px 28px rgba(201, 54, 70, 0.42); cursor: pointer; }
 .btn-gold:active { transform: scale(0.96); }
 
