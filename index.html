@@ -1301,6 +1301,24 @@ body.anim-reveal .reveal:not(.in) { opacity: 0; transform: translateY(22px); }
 .lp-sig { margin-top: 20px; text-align: right; font-family: var(--serif); font-size: 15px; font-weight: 600; color: #9E1F2E; opacity: 0; transform: translateY(8px); transition: opacity 0.55s ease, transform 0.55s ease; }
 .lp-date { text-align: right; font-size: 11.5px; color: #8E736E; margin-top: 4px; opacity: 0; transform: translateY(6px); transition: opacity 0.55s ease, transform 0.55s ease; }
 .lp-sig.shown, .lp-date.shown { opacity: 1; transform: translateY(0); }
+.lp-fold-wrap { text-align: center; margin-top: 18px; padding-top: 14px; border-top: 1px dashed rgba(186, 143, 82, 0.35); }
+.lp-fold-btn {
+  display: inline-flex; align-items: center; gap: 6px; padding: 7px 18px; border-radius: 999px;
+  border: 1px solid rgba(158, 31, 46, 0.36); background: rgba(158, 31, 46, 0.06);
+  color: #9E1F2E; font-size: 12.5px; font-family: var(--serif); cursor: pointer;
+  transition: transform 0.18s ease, background 0.18s ease;
+}
+.lp-fold-btn:active { transform: scale(0.95); background: rgba(158, 31, 46, 0.15); }
+.wish-more {
+  margin-top: 10px; padding: 14px 16px; border-radius: 15px; text-align: center;
+  background: linear-gradient(135deg, rgba(255,152,188,0.08) 0%, rgba(252,226,176,0.09) 100%);
+  border: 1px dashed rgba(252, 226, 176, 0.45);
+}
+.wish-more-dots {
+  font-size: 20px; letter-spacing: 8px; color: var(--gold-bright); font-weight: 700; line-height: 1.1;
+  margin-bottom: 5px;
+}
+.wish-more-txt { font-size: 12.5px; color: rgba(255, 245, 236, 0.88); line-height: 1.65; }
 
 .wish-box { margin-top: 20px; }
 .wish-item { display: flex; align-items: flex-start; gap: 11px; padding: 12px 13px; border-radius: 15px; background: var(--glass); backdrop-filter: blur(10px); border: 1px solid var(--gold-line); margin-bottom: 9px; cursor: pointer; transition: all 0.2s; }
@@ -2053,19 +2071,18 @@ img[data-vsrc]:not([data-vok="1"]) {
     throw lastErr;
   }
 
-  // Priority 1: app.enc (226KB) + ALL 82 thumbs (2.67MB) + ALL 28 optimized stickers (3.05MB)
-  // Start downloading ciphertext immediately on lock screen so ALL photos & stickers show INSTANTLY!
+  // Priority 1: app.enc (~258KB) + thumbs.enc (~1.5MB) + voices.enc (~240KB) + BGM (~1.9MB)
+  // Start downloading ALL 4 immediately on lock screen so photos, music & voices start INSTANTLY!
   const appCipherPromise = fetchBufRetry('vault/app.enc', 4);
   const packCipherPromises = {
     thumbs: fetchBufRetry('vault/thumbs.enc', 4),
-    stickers: fetchBufRetry('vault/stickers.enc', 4),
-    voices: null
+    voices: fetchBufRetry('vault/voices.enc', 4),
+    stickers: null
   };
-  let bgmCipherPromise = null;
-  // Once thumbs + stickers finish (or after 3.5s), start prefetching voices + BGM without starving photos!
-  Promise.allSettled([packCipherPromises.thumbs, packCipherPromises.stickers]).then(() => {
-    if (!packCipherPromises.voices) packCipherPromises.voices = fetchBufRetry('vault/voices.enc', 4);
-    if (!bgmCipherPromise) bgmCipherPromise = fetchBufRetry(BGM_CIPHER_PATH, 4);
+  let bgmCipherPromise = fetchBufRetry(BGM_CIPHER_PATH, 4);
+  // Load stickers right after thumbs finishes so GIFs never starve initial photos or Lover BGM!
+  Promise.allSettled([packCipherPromises.thumbs]).then(() => {
+    if (!packCipherPromises.stickers) packCipherPromises.stickers = fetchBufRetry('vault/stickers.enc', 4);
   });
 
   async function deriveAesKey(pass) {
