@@ -1507,6 +1507,16 @@ body.anim-reveal .reveal:not(.in) { opacity: 0; transform: translateY(22px); }
   transition: transform 0.18s ease, background 0.18s ease;
 }
 .fpc-btn:active { transform: scale(0.95); background: rgba(252,226,176,0.22); }
+.fp-audio-cue {
+  position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);
+  z-index: 14; padding: 8px 16px; border-radius: 999px;
+  background: rgba(28, 10, 22, 0.84); backdrop-filter: blur(8px);
+  border: 1px solid rgba(252,226,176,0.72); color: #FFF5E2;
+  font-size: 12px; white-space: nowrap; cursor: pointer;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.55), 0 0 16px rgba(255,156,192,0.35);
+  display: none; animation: fpHeartBeat 2.2s ease-in-out infinite;
+}
+.fp-audio-cue.show { display: inline-flex; align-items: center; gap: 6px; }
 .btn-gold { display: inline-flex; align-items: center; gap: 8px; padding: 13px 26px; border-radius: 999px; border: 1px solid rgba(252,226,176,0.5); background: linear-gradient(135deg, #C93646 0%, #8A1624 100%); color: #FFF6E5; font-size: 14px; font-weight: 600; box-shadow: 0 10px 28px rgba(201, 54, 70, 0.42); cursor: pointer; }
 .btn-gold:active { transform: scale(0.96); }
 
