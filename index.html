@@ -1517,6 +1517,19 @@ body.anim-reveal .reveal:not(.in) { opacity: 0; transform: translateY(22px); }
   display: none; animation: fpHeartBeat 2.2s ease-in-out infinite;
 }
 .fp-audio-cue.show { display: inline-flex; align-items: center; gap: 6px; }
+.lock-bgm-pill {
+  position: fixed; top: max(14px, env(safe-area-inset-top)); right: 14px; z-index: 25;
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 13px; border-radius: 999px;
+  background: rgba(30, 8, 18, 0.72); backdrop-filter: blur(10px);
+  border: 1px solid rgba(252, 226, 176, 0.48); color: #FFF2E0;
+  font-size: 12px; cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,0.42);
+}
+.lock-bgm-pill .lb-dot {
+  width: 8px; height: 8px; border-radius: 50%; background: #FF7CA4;
+  box-shadow: 0 0 8px #FF7CA4; opacity: 0.5;
+}
+.lock-bgm-pill.playing .lb-dot { opacity: 1; animation: fpHeartBeat 1.5s ease-in-out infinite; }
+#lockScreen.unlocked .lock-bgm-pill { display: none; }
 .fp-cover {
   position: absolute; inset: 0; z-index: 16;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -1624,6 +1637,9 @@ img[data-vsrc]:not([data-vok="1"]) {
 <div id="lockScreen">
   <canvas id="lockDust"></canvas>
   <canvas id="envFwCanvas"></canvas>
+  <button type="button" class="lock-bgm-pill" id="lockBgmPill" aria-label="播放或暂停背景音乐 Lover">
+    <span class="lb-dot"></span><span id="lockBgmTxt">点播 Lover ♪</span>
+  </button>
 
   <div class="env-shell" id="envShell">
     <div class="env-rise-card">
@@ -1712,13 +1728,12 @@ img[data-vsrc]:not([data-vok="1"]) {
 
 
 <div id="vaultMount"></div>
-<audio id="bgmAudio" loop preload="auto" playsinline></audio>
+<audio id="bgmAudio" src="vault/lover.mp3" loop preload="auto" playsinline></audio>
 
 <script>
 (function() {
   const SALT_B64 = "Kuq88Db1ChoQUzYPPX8JCw==";
   const ITER = 150000;
-  const BGM_CIPHER_PATH = "vault/3b9cffba1a3cee.enc";
   const BLANK_GIF = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 
   const $ = (sel) => document.querySelector(sel);
@@ -2118,19 +2133,55 @@ img[data-vsrc]:not([data-vok="1"]) {
     throw lastErr;
   }
 
-  // Priority 1: app.enc (~258KB) + thumbs.enc (~1.5MB) + voices.enc (~240KB) + BGM (~1.9MB)
-  // Start downloading ALL 4 immediately on lock screen so photos, music & voices start INSTANTLY!
+  // Priority 1: app.enc (~265KB) + thumbs.enc (~3.9MB) + voices.enc (~0.65MB)
+  // BGM Lover streams directly from vault/lover.mp3 right on the lock screen!
   const appCipherPromise = fetchBufRetry('vault/app.enc', 4);
   const packCipherPromises = {
     thumbs: fetchBufRetry('vault/thumbs.enc', 4),
     voices: fetchBufRetry('vault/voices.enc', 4),
     stickers: null
   };
-  let bgmCipherPromise = fetchBufRetry(BGM_CIPHER_PATH, 4);
-  // Load stickers right after thumbs finishes so GIFs never starve initial photos or Lover BGM!
   Promise.allSettled([packCipherPromises.thumbs]).then(() => {
     if (!packCipherPromises.stickers) packCipherPromises.stickers = fetchBufRetry('vault/stickers.enc', 4);
   });
+
+  // ==================== INSTANT LOCK-SCREEN BGM ENGINE (WeChat WeixinJSBridgeReady + First-Tap) ====================
+  (function initOuterLockBgm() {
+    const bgmEl = $('#bgmAudio');
+    const lp = $('#lockBgmPill'), lt = $('#lockBgmTxt');
+    let userPausedLock = false;
+    function syncLockPill() {
+      if (!lp || !lt || !bgmEl) return;
+      const playing = !bgmEl.paused;
+      lp.classList.toggle('playing', playing);
+      lt.textContent = playing ? 'Lover ♪' : '点播 Lover ♪';
+    }
+    function tryPlayLock() {
+      if (!bgmEl || userPausedLock || !bgmEl.paused) { syncLockPill(); return; }
+      bgmEl.volume = 0.42;
+      const pr = bgmEl.play();
+      if (pr && pr.then) pr.then(syncLockPill).catch(syncLockPill);
+    }
+    if (lp) {
+      lp.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (bgmEl.paused) { userPausedLock = false; tryPlayLock(); }
+        else { userPausedLock = true; bgmEl.pause(); syncLockPill(); }
+      });
+    }
+    tryPlayLock();
+    document.addEventListener('WeixinJSBridgeReady', tryPlayLock, false);
+    const onFirstTouch = () => {
+      tryPlayLock();
+      if (bgmEl && !bgmEl.paused) {
+        document.removeEventListener('touchstart', onFirstTouch);
+        document.removeEventListener('click', onFirstTouch);
+      }
+    };
+    document.addEventListener('touchstart', onFirstTouch, { passive: true });
+    document.addEventListener('click', onFirstTouch);
+    window.__tryLockBgm = tryPlayLock;
+  })();
 
   async function deriveAesKey(pass) {
     const enc = new TextEncoder();
@@ -2197,13 +2248,7 @@ img[data-vsrc]:not([data-vok="1"]) {
 
       const p = (async () => {
         try {
-          let cipherBuf;
-          if (meta.f === BGM_CIPHER_PATH) {
-            if (!bgmCipherPromise) bgmCipherPromise = fetchBufRetry(BGM_CIPHER_PATH, 4);
-            cipherBuf = await bgmCipherPromise;
-          } else {
-            cipherBuf = await fetchBufRetry(meta.f, 4);
-          }
+          const cipherBuf = await fetchBufRetry(meta.f, 4);
           const plain = await decryptAesGcm(aesKey, cipherBuf);
           const blobUrl = URL.createObjectURL(new Blob([plain], { type: meta.m }));
           urlCache.set(assetPath, blobUrl);
@@ -2353,17 +2398,9 @@ img[data-vsrc]:not([data-vok="1"]) {
     if (k === 'clear') { pin = ''; renderPin(); return; }
     if (k === 'del') { pin = pin.slice(0, -1); renderPin(); return; }
     if (pin.length >= 6) return;
+    if (window.__tryLockBgm) window.__tryLockBgm();
     pin += k; renderPin();
     if (pin.length === 6) {
-      try {
-        const bgmEl = $('#bgmAudio');
-        if (bgmEl && !bgmEl.src) {
-          bgmEl.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
-          bgmEl.volume = 0.01;
-          const pr = bgmEl.play();
-          if (pr && pr.catch) pr.catch(() => {});
-        }
-      } catch (e) {}
       tryDecryptWithPin(pin);
     }
   }
